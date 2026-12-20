@@ -3,7 +3,7 @@ Downloads the full price file of one branch per chain (Shufersal Deal Holon-Gold
 Yohananof Rishon Ramat Eliyahu 028, Super Dosh Holon 039, Osher Ad Rishon 025), keeps the barcodes that all the chains sell, and for each everyday product type
 writes the "regular cheapest" product first, followed by other variants (so the device can narrow by words like 3% or נטול לקטוז).
 Output: prices.tsv (a few dozen KB) that the kiosk downloads once a day."""
-import asyncio, datetime, glob, gzip, io, os, re, sys, time, traceback, zipfile
+import asyncio, datetime, glob, gzip, io, os, re, socket, sys, time, traceback, zipfile
 
 STORES = {"SHUFERSAL": 123, "RAMI_LEVY": 45, "YOHANANOF": 28,
           "FRESH_MARKET_AND_SUPER_DOSH": 39, "OSHER_AD": 25}
@@ -396,7 +396,26 @@ def fetch(chain, store):
     print(f"{chain} store {store}: {[os.path.basename(f) for f in files]}", flush=True)
     return items_of(text_of(files[0])) if files else {}
 
+FTP_HOST = "url.retail.publishedprices.co.il"      # Rami Levy, Yohananof, Super Dosh, Osher Ad all publish here
+
+def ftp_up(wait_s=300):
+    # The FTP server sometimes cannot be resolved / reached from GitHub (DNS error, connection timed out).
+    # Check that first, with short timeouts, instead of burning ~2 minutes per attempt per chain.
+    end = time.time() + wait_s
+    while True:
+        try:
+            socket.create_connection((FTP_HOST, 21), timeout=15).close()
+            return True
+        except OSError as e:
+            print(f"FTP server not reachable: {e}", flush=True)
+        if time.time() >= end:
+            return False
+        time.sleep(30)
+
 def main():
+    if not ftp_up():
+        print(f"{FTP_HOST} is unreachable: prices.tsv NOT updated", flush=True)
+        sys.exit(1)
     data = {}
     for chain, store in STORES.items():
         for attempt in (1, 2, 3):
@@ -408,7 +427,7 @@ def main():
                 break
             print(f"{chain}: attempt {attempt} failed", flush=True)
             if attempt < 3:
-                time.sleep(60 * attempt)                      # a DNS / FTP hiccup usually clears within a couple of minutes
+                time.sleep(30 * attempt)                      # short pause between retries
         print(f"{chain}: {len(data[chain])} items", flush=True)
     if not all(data.values()):
         print("missing data for a chain: prices.tsv NOT updated")
