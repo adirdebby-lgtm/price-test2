@@ -3,7 +3,7 @@ Downloads the full price file of one branch per chain (Shufersal Deal Holon-Gold
 Yohananof Rishon Ramat Eliyahu 028, Super Dosh Holon 039, Osher Ad Rishon 025), keeps the barcodes that all the chains sell, and for each everyday product type
 writes the "regular cheapest" product first, followed by other variants (so the device can narrow by words like 3% or נטול לקטוז).
 Output: prices.tsv (a few dozen KB) that the kiosk downloads once a day."""
-import asyncio, datetime, glob, gzip, io, os, re, sys, traceback, zipfile
+import asyncio, datetime, glob, gzip, io, os, re, sys, time, traceback, zipfile
 
 STORES = {"SHUFERSAL": 123, "RAMI_LEVY": 45, "YOHANANOF": 28,
           "FRESH_MARKET_AND_SUPER_DOSH": 39, "OSHER_AD": 25}
@@ -407,6 +407,8 @@ def main():
             if data[chain]:
                 break
             print(f"{chain}: attempt {attempt} failed", flush=True)
+            if attempt < 3:
+                time.sleep(60 * attempt)                      # a DNS / FTP hiccup usually clears within a couple of minutes
         print(f"{chain}: {len(data[chain])} items", flush=True)
     if not all(data.values()):
         print("missing data for a chain: prices.tsv NOT updated")
